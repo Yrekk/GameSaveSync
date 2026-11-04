@@ -154,3 +154,11 @@ Costs:
 - reinstall/re-enrollment needs an explicit recovery flow;
 - machine identity must be persisted safely by the Agent/server;
 - user-facing names and MachineId become separate concepts that UI must present clearly.
+
+## H3 authentication follow-up (4 November 2026)
+
+The accepted H3 direction binds a server-authorized **installation credential** (client certificate/public key, with TPM-protected private key on Windows) to the stable logical MachineId. The two identities remain distinct: rotating/rebinding credentials must not silently replace MachineId.
+
+Initial enrollment is administrator-approved and idempotent. Hardware identifiers remain diagnostics, never proof of an existing MachineId. A safe Windows POC precedes the concrete credential/bootstrap implementation.
+
+See [ADR-0010 — H3 Agent enrollment with mTLS and TPM-backed client keys](ADR-0010-agent-mtls-tpm-enrollment.md).
