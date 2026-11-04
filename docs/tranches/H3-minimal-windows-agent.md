@@ -2,7 +2,8 @@
 
 **Status:** Planned — scope accepted, implementation not started
 **Branch:** to be created from develop when H3 starts
-**Base:** accepted H2 on develop
+**Base:** accepted H2 on develop  
+**Security direction:** admin-approved enrollment + mTLS client certificates with TPM-protected, non-exportable Windows private keys; POC pending (ADR-0010)
 
 ## Objective
 
@@ -53,7 +54,10 @@ Expected scope:
 - persist only mutable descriptive metadata with a real H3 consumer;
 - add the server-side Application use case and repository port;
 - add Persistence mapping/migration;
-- add the minimum transport contract/endpoint needed for enrollment;
+- add the minimum transport contract/endpoint needed for enrollment, with a restricted bootstrap channel separate from authenticated operational mTLS;
+- bind approved client certificate/public key to the Server's MachineId and verify the binding on every authorized request;
+- require explicit administrator approval; pending enrollment is not operational authorization;
+- make enrollment retries idempotent across lost responses and Agent restarts using a durable request ID bound to the candidate key;
 - prevent an Agent from self-assigning an authoritative MachineId;
 - keep rebind/re-enrollment to an existing MachineId explicit and security-sensitive.
 
@@ -89,6 +93,8 @@ Expected scope:
 
 - define a dedicated local Agent-state persistence boundary;
 - persist/reload the assigned MachineId safely;
+- persist pending enrollment request ID and the local reference to the non-exportable TPM-protected key before the initial request;
+- never silently fall back to an exportable software key if TPM/CNG key use fails;
 - define a typed Agent→Server client boundary instead of scattering raw HTTP calls;
 - call the existing system-status endpoint;
 - perform enrollment when no local identity exists;
@@ -141,25 +147,49 @@ second Agent run
 → Server/Agent handshake succeeds
 ~~~
 
-Also validate the Server-unavailable path.
+Also validate the Server-unavailable path, lost enrollment response (M1 already committed), an unapproved Agent, an impersonation attempt with only a copied MachineId, and revoked credentials.
 
 ### Principal checkpoint
 
 The full bootstrap/restart/handshake flow works end-to-end and remains fail-safe when the Server is unreachable.
 
-## Enrollment trust — decision required before implementation
+## Enrollment trust — direction accepted; POC pending
 
-Enrollment creates an authoritative identity, so a completely unauthenticated production-style endpoint is not an acceptable final architecture.
+Damien explicitly approved on 4 November 2026:
 
-H3 does not need to implement the entire future authentication/authorization system, but implementation must explicitly decide the minimum trust model for initial enrollment.
+- **mutual TLS (mTLS)** for established Agent→Server authentication;
+- **a client key pair per authorized installation**, with the private key created/used as a Windows TPM-protected non-exportable key when supported;
+- **explicit administrator approval** for new enrollments and rebinds;
+- **durable enrollment request ID** and idempotent retries so a lost response cannot create duplicate MachineIds.
 
-The discussion must distinguish:
+See **ADR-0010**: `docs/decisions/ADR-0010-agent-mtls-tpm-enrollment.md`.
 
-- creation of a new MachineId;
-- an Agent presenting an already assigned MachineId;
-- explicit security-sensitive rebind to an existing logical MachineId.
+Do not conflate MachineId, installation credential, enrollment request ID or hardware metadata. A new Agent must bootstrap through an explicitly restricted channel because it cannot yet have a trusted client certificate. An approved client credential must be bound to the server-side MachineId.
 
-Hostname, username or hardware heuristics are never sufficient proof of identity.
+**Important limit:** mTLS validates possession of a key, not that it was created in a TPM. Remote TPM key attestation is a separate option; its necessity/cost is not yet decided. Disk/MAC/Windows identifiers may help diagnostics but cannot serve as independent authentication proof.
+
+### Windows POC before H3.1 implementation
+
+An isolated and non-destructive Windows POC has been approved; **it has not yet been executed**.
+
+Validate in this order:
+
+1. Inspect TPM readiness and the Windows CNG Microsoft Platform Crypto Provider.
+2. Create a disposable non-exportable TPM-backed test key; test signature and public-key verification.
+3. Test use of the key by a disposable local client certificate/mTLS handshake, where feasible.
+4. Verify private-key export is blocked and that copying only test files/key metadata to another isolated Windows environment cannot use the original TPM's private key, when safe to test.
+5. Restart and check key persistence; document missing-key/TPM-unavailable behavior.
+6. Record actual PASS/FAIL/NOT VERIFIED evidence and cleanup. Never modify TPM ownership, BitLocker, real certificates or production Agent/server state.
+
+After the POC, choose the concrete bootstrap/approval/certificate issuing and revocation strategy and decide whether TPM attestation or a deliberate no-TPM policy is justified. No silent software-key downgrade.
+
+### Required failure-mode validation
+
+- Server accepts an enrollment but response is lost: durable request ID + key proof retrieves M1, no M2.
+- Another Agent replays a request ID with a different key: no takeover or duplicate privilege.
+- Copied MachineId/certificate public data without authorized private key: request rejected.
+- Certificate revoked or key lost: operational authentication denied; authorized rebind is required.
+- Server unavailable: local state remains coherent, Agent exposes diagnostics and no new identity is fabricated.
 
 ## H3 implementation rhythm
 
@@ -190,6 +220,8 @@ H3 is accepted only after:
 - H3.1/H3.2/H3.3 functional checkpoints are complete;
 - relevant Release build/tests are green;
 - end-to-end Agent restart/enrollment handshake is validated;
+- approved Windows TPM/CNG POC outcomes are documented and H3 trust design decisions resolved;
+- authorized mTLS credentials, revocation and enrollment idempotency tests are green;
 - targeted code review is complete;
 - documentation/handoff is current;
 - Damien explicitly accepts H3.
