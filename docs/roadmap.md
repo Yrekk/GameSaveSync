@@ -7,7 +7,7 @@ The validated technical solution defines the progression below.
 | H0 | Bootstrap, boundaries, CI and documentation system | Validated |
 | H1 | Generic deterministic domain | Accepted / merged to develop |
 | H2 | Minimal central server, including SQLite metadata persistence boundary | Accepted / merged to develop |
-| H3 | Minimal Windows agent | Planned — H3.1/H3.2/H3.3 scope accepted |
+| H3 | Minimal Windows agent | Planned — H3 scope and TPM+mTLS direction accepted, Windows POC pending |
 | H4 | Replaceable minimal UI | Planned |
 | H5 | Reliable transactional transfers | Planned |
 | H6 | Generic process/folder monitoring | Planned |
@@ -73,3 +73,11 @@ Accepted direction:
 - H8 materializes the real Custodia target/provider and scheduled-availability behavior.
 
 See `docs/decisions/ADR-0009-storage-targets-categories-availability.md`.
+
+## H3 Agent enrollment trust
+
+The accepted H3 direction (4 November 2026) is per-installation **mTLS client authentication with a Windows TPM-protected non-exportable private key**, an **explicitly approved enrollment**, and **durable idempotent enrollment retries**. The Server remains the authority for logical MachineId values. A key or certificate identifies an authorized installation, not the logical machine by itself.
+
+Before H3.1 implementation, run the approved Windows TPM/CNG + disposable certificate POC and record evidence. Certificate issuance, bootstrap channel, revocation implementation, remote TPM attestation necessity and non-TPM policy still require detailed decisions. Do not silently downgrade to a software key. Scenarios include lost-response retries, credential spoofing/revocation and recovery/rebind after losing the installation key.
+
+See [ADR-0010](decisions/ADR-0010-agent-mtls-tpm-enrollment.md) and [H3 plan](tranches/H3-minimal-windows-agent.md).
