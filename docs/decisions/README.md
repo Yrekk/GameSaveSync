@@ -24,3 +24,5 @@ Do not create an ADR for every class, DTO, package or routine implementation cho
 - [ADR-0008 — Machine identity is stable, opaque and independent from mutable host metadata](ADR-0008-stable-machine-identity.md)
 
 - [ADR-0009 — Storage destinations use configured targets, logical categories and explicit availability policy](ADR-0009-storage-targets-categories-availability.md)
+
+- [ADR-0010 — H3 Agent enrollment uses mTLS and TPM-backed client keys](ADR-0010-agent-mtls-tpm-enrollment.md)
